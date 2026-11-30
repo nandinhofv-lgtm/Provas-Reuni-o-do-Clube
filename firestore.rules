@@ -1,0 +1,198 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidOwner(data) {
+      return data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId == request.auth.uid;
+    }
+
+    function ownsUnit(unitId) {
+      return isValidId(unitId)
+        && exists(/databases/$(database)/documents/units/$(unitId))
+        && get(/databases/$(database)/documents/units/$(unitId)).data.ownerId == request.auth.uid;
+    }
+
+    function ownsTrial(trialId) {
+      return isValidId(trialId)
+        && exists(/databases/$(database)/documents/trials/$(trialId))
+        && get(/databases/$(database)/documents/trials/$(trialId)).data.ownerId == request.auth.uid;
+    }
+
+    // Entity Validation Blueprints
+    function isValidUnit(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'color', 'leader', 'motto', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'color', 'leader', 'motto', 'createdAt', 'updatedAt'])
+        && isValidOwner(data)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.color is string && data.color.size() == 7 && data.color.matches('^#[0-9a-fA-F]{6}$')
+        && data.leader is string && data.leader.size() <= 80
+        && data.motto is string && data.motto.size() <= 160
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMember(data) {
+      return data.keys().hasAll(['ownerId', 'unitId', 'name', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'unitId', 'name', 'role', 'createdAt', 'updatedAt'])
+        && isValidOwner(data)
+        && isValidId(data.unitId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.role is string && data.role.size() <= 60
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTrial(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'category', 'maxPoints', 'description', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'category', 'maxPoints', 'description', 'status', 'createdAt', 'updatedAt'])
+        && isValidOwner(data)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.category is string && data.category.size() <= 60
+        && (data.maxPoints is int || data.maxPoints is float)
+        && data.maxPoints >= 0 && data.maxPoints <= 100000
+        && data.description is string && data.description.size() <= 300
+        && data.status is string && data.status in ['active', 'archived']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidScoreEntry(data) {
+      return data.keys().hasAll(['ownerId', 'unitId', 'entryType', 'trialId', 'date', 'points', 'note', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'unitId', 'entryType', 'trialId', 'date', 'points', 'note', 'createdAt', 'updatedAt'])
+        && isValidOwner(data)
+        && isValidId(data.unitId)
+        && data.entryType is string && data.entryType in ['trial', 'extra']
+        && data.trialId is string && data.trialId.size() <= 128 && data.trialId.matches('^[a-zA-Z0-9_\\-]*$')
+        && data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && (data.points is int || data.points is float)
+        && data.points >= -100000 && data.points <= 100000
+        && data.note is string && data.note.size() <= 240
+        && ((data.entryType == 'trial' && data.trialId.size() >= 1) || (data.entryType == 'extra' && data.trialId == '' && data.note.size() >= 1))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Units Collection
+    match /units/{unitId} {
+      allow get: if isValidId(unitId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(unitId)
+        && isValidUnit(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(unitId)
+        && isValidUnit(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'color', 'leader', 'motto', 'updatedAt']);
+      allow delete: if isVerifiedUser()
+        && isValidId(unitId)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // Members Collection
+    match /members/{memberId} {
+      allow get: if isValidId(memberId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(memberId)
+        && isValidMember(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && ownsUnit(incoming().unitId);
+      allow update: if isVerifiedUser()
+        && isValidId(memberId)
+        && isValidMember(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['unitId', 'name', 'role', 'updatedAt'])
+        && ownsUnit(incoming().unitId);
+      allow delete: if isVerifiedUser()
+        && isValidId(memberId)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // Trials Collection
+    match /trials/{trialId} {
+      allow get: if isValidId(trialId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(trialId)
+        && isValidTrial(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(trialId)
+        && isValidTrial(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'maxPoints', 'description', 'status', 'updatedAt']);
+      allow delete: if isVerifiedUser()
+        && isValidId(trialId)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // ScoreEntries Collection
+    match /scoreEntries/{entryId} {
+      allow get: if isValidId(entryId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(entryId)
+        && isValidScoreEntry(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && ownsUnit(incoming().unitId)
+        && (incoming().entryType == 'extra' || ownsTrial(incoming().trialId));
+      allow update: if isVerifiedUser()
+        && isValidId(entryId)
+        && isValidScoreEntry(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['unitId', 'entryType', 'trialId', 'date', 'points', 'note', 'updatedAt'])
+        && ownsUnit(incoming().unitId)
+        && (incoming().entryType == 'extra' || ownsTrial(incoming().trialId));
+      allow delete: if isVerifiedUser()
+        && isValidId(entryId)
+        && existing().ownerId == request.auth.uid;
+    }
+  }
+}

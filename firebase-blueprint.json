@@ -1,0 +1,237 @@
+{
+  "entities": {
+    "Unit": {
+      "title": "Unit",
+      "description": "Competitor unit or team participating in the scoring system.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the workspace owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the unit.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "color": {
+          "type": "string",
+          "description": "Hex color identifier for the unit.",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "leader": {
+          "type": "string",
+          "description": "Optional name of the unit leader or counselor.",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "motto": {
+          "type": "string",
+          "description": "Optional unit motto or short description.",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the unit was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the unit was last updated."
+        }
+      },
+      "required": ["ownerId", "name", "color", "leader", "motto", "createdAt", "updatedAt"]
+    },
+    "Member": {
+      "title": "Member",
+      "description": "Individual member belonging to a specific unit.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the workspace owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "unitId": {
+          "type": "string",
+          "description": "Document ID of the parent Unit.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Full name of the member.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "description": "Optional role or position within the unit.",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the member was added."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the member was last updated."
+        }
+      },
+      "required": ["ownerId", "unitId", "name", "role", "createdAt", "updatedAt"]
+    },
+    "Trial": {
+      "title": "Trial",
+      "description": "A scored trial, event, or challenge.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the workspace owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Title of the trial or event.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "category": {
+          "type": "string",
+          "description": "Category label for grouping trials.",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "maxPoints": {
+          "type": "number",
+          "description": "Reference maximum points for the trial."
+        },
+        "description": {
+          "type": "string",
+          "description": "Rules or details for the trial.",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "status": {
+          "type": "string",
+          "description": "Lifecycle status of the trial.",
+          "enum": ["active", "archived"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the trial was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the trial was last updated."
+        }
+      },
+      "required": ["ownerId", "name", "category", "maxPoints", "description", "status", "createdAt", "updatedAt"]
+    },
+    "ScoreEntry": {
+      "title": "ScoreEntry",
+      "description": "Daily score record for a unit, either from a trial or an extra points adjustment.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the workspace owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "unitId": {
+          "type": "string",
+          "description": "Document ID of the scored Unit.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "entryType": {
+          "type": "string",
+          "description": "Whether this score comes from a trial or extra points.",
+          "enum": ["trial", "extra"]
+        },
+        "trialId": {
+          "type": "string",
+          "description": "Document ID of the Trial when entryType is trial, or empty string when extra.",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "date": {
+          "type": "string",
+          "description": "Scoring calendar date in YYYY-MM-DD format.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "points": {
+          "type": "number",
+          "description": "Numeric points awarded (or deducted for adjustments)."
+        },
+        "note": {
+          "type": "string",
+          "description": "Reason for extra points or observation for the trial score.",
+          "minLength": 0,
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the score entry was recorded."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the score entry was last updated."
+        }
+      },
+      "required": ["ownerId", "unitId", "entryType", "trialId", "date", "points", "note", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/units/{unitId}": {
+      "schema": {
+        "$ref": "#/entities/Unit"
+      },
+      "description": "Top-level collection of units owned by an authenticated organizer."
+    },
+    "/members/{memberId}": {
+      "schema": {
+        "$ref": "#/entities/Member"
+      },
+      "description": "Top-level collection of unit members, each referencing a valid Unit owned by the same user."
+    },
+    "/trials/{trialId}": {
+      "schema": {
+        "$ref": "#/entities/Trial"
+      },
+      "description": "Top-level collection of trials/events owned by an authenticated organizer."
+    },
+    "/scoreEntries/{entryId}": {
+      "schema": {
+        "$ref": "#/entities/ScoreEntry"
+      },
+      "description": "Top-level collection of daily trial and extra score entries for units."
+    }
+  }
+}

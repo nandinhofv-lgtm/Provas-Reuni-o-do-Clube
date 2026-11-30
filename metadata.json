@@ -1,0 +1,6 @@
+{
+  "name": "Placar de Unidades",
+  "description": "Sistema completo de pontuação para gestão de unidades, membros, provas, pontuação extra, placar diário e ranking acumulado.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
